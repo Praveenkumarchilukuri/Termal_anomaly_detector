@@ -1,0 +1,130 @@
+Thermal Anomaly Detector - Project Summary
+
+Short description
+-----------------
+This project implements a thermal/anomaly detection system for manufacturing quality control using a convolutional autoencoder trained only on normal images. It flags images that differ from the learned "normal" distribution and provides reconstruction-based anomaly scores plus visual heatmaps (Grad-CAM) to localize anomalies.
+
+Elevator pitch (30s)
+---------------------
+I built a Thermal Anomaly Detector that learns what a normal part looks like by training an autoencoder on defect-free images. At inference, images that the model fails to reconstruct well are flagged as anomalies; Grad-CAM produces heatmaps showing where the anomaly is. This approach is practical in industry because defects are rare and labeling all defect types is infeasible.
+
+Repository structure
+--------------------
+- download_data.py    — download MVTec AD metal_nut dataset
+- train.py            — train convolutional autoencoder on normal images
+- predict.py          — run inference, compute reconstruction heatmap and Grad-CAM
+- app.py              — Gradio web UI for live demo
+- README.md           — project README and quick setup
+- PROJECT_SUMMARY.txt — this file
+
+Quick setup and run
+-------------------
+Windows / PowerShell example (from repo root):
+
+python -m venv venv
+venv\Scripts\Activate.ps1   # or venv\Scripts\activate for cmd
+pip install --upgrade pip
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+pip install gradio matplotlib Pillow numpy
+python download_data.py
+python train.py
+python predict.py --image data/test/defect/bent_000.png
+python app.py
+
+Core components & concepts
+--------------------------
+1. Convolutional Autoencoder
+   - Encoder: series of convolutional layers (strided conv) that reduce spatial dimensions and learn hierarchical features.
+   - Bottleneck: compact latent tensor representing the input distribution of normal images.
+   - Decoder: transposed convolutions to reconstruct the input from the bottleneck.
+   - Loss: pixel-wise Mean Squared Error (MSE) between input and reconstruction.
+
+2. Reconstruction error as anomaly score
+   - Per-image score = mean((original_pixel - reconstructed_pixel)^2)
+   - Normal images produce low scores; anomalous images produce high scores.
+   - Choose a threshold using validation data and ROC/F1 analysis.
+
+3. Grad-CAM explainability
+   - Compute gradients of reconstruction loss w.r.t final encoder feature maps.
+   - Global-average gradients to weigh feature channels and produce a spatial heatmap.
+   - Overlay heatmap on image to show where anomalies are concentrated.
+
+4. Threshold calibration
+   - Compute scores on a labeled validation set (mix of normal and defect images).
+   - Plot ROC curve and select a threshold based on business needs (high recall vs high precision).
+   - Use F1 or manufacturing-specific cost functions to pick an operating point.
+
+Limitations and mitigations
+---------------------------
+- Trained on a single category (metal_nut). Different parts require retraining or transfer learning.
+- Sensitive to lighting, rotation, and imaging modality differences; augment normal training set to improve robustness.
+- Some subtle defects may be reconstructed well and escape detection; consider semi-supervised extension once labeled defects are available.
+- Not a semantic classifier — it flags anomalies but doesn't label defect types.
+
+Deployment considerations
+-------------------------
+- Edge inference: export model to ONNX and run on Jetson/Edge device for low-latency, on-prem inference.
+- Privacy/safety: run inference on local hardware to avoid sending raw images offsite.
+- Monitoring: log borderline cases and periodically retrain with newly collected normal and defective examples.
+- Integration: connect to production camera and PLC to trigger alarms or divert defective items.
+
+Possible extensions
+-------------------
+- Replace RGB with thermal camera inputs to detect overheating regions.
+- Add a classifier head on the bottleneck for semi-supervised learning when labeled defects become available.
+- Ensemble models or use a perceptual loss (VGG-based) to improve sensitivity to structural anomalies.
+- Export to ONNX/TensorRT for hardware acceleration.
+
+Interview prep: How to explain the project
+------------------------------------------
+1. Problem statement (15-30s): "In manufacturing, defects are rare but costly. I built an anomaly detector that learns normal parts and flags anything unusual."
+2. Approach (45-60s): Summarize autoencoder training on normal images, reconstruction error scoring, and Grad-CAM for localization.
+3. Technical details (30-60s): Briefly explain encoder/decoder layers, MSE loss, threshold selection using ROC/F1, and Grad-CAM computation.
+4. Real-world concerns (30s): Deployment (edge), robustness (augmentations), explainability (heatmaps), and retraining pipeline.
+5. Limitations and next steps (30s): Be honest about limitations and list improvements you would implement.
+
+Top interview questions & concise answers
+----------------------------------------
+Q: Why train only on normal images?
+A: Defects are rare and diverse; training on normal images lets the model learn "good" appearance and flag deviations without labeling all defect types.
+
+Q: How does the autoencoder detect anomalies?
+A: It reconstructs input; large reconstruction error indicates the input does not match the learned normal distribution.
+
+Q: What loss do you use and why?
+A: MSE (pixel-wise) to directly measure reconstruction fidelity; can extend with perceptual losses for structure-sensitive detection.
+
+Q: How do you localize anomalies?
+A: Use Grad-CAM on encoder feature maps with gradients of reconstruction loss to produce a spatial heatmap.
+
+Q: How do you select a detection threshold?
+A: Use a labeled validation set to compute ROC and F1, then choose a threshold based on required precision/recall tradeoff.
+
+Q: What are common failure modes?
+A: Lighting changes, unseen normal variants, and very subtle defects that reconstruct well; mitigate using augmentation and semi-supervised labels.
+
+Q: How would you deploy this in production?
+A: Export to ONNX, run on edge hardware, integrate with camera/PLC for real-time actions, log edge cases for retraining.
+
+Q: Difference between anomaly detection and classification?
+A: Classification requires labeled classes; anomaly detection learns normality and flags deviations — useful when defect labels are scarce.
+
+Q: How is Grad-CAM computed here?
+A: Backpropagate reconstruction loss to last encoder feature map, average gradients per channel to weight channels, sum weighted maps to form heatmap.
+
+Q: How could reinforcement learning be relevant?
+A: RL can optimize inspection policies, camera angles, or control manufacturing parameters to minimize defects in closed-loop systems.
+
+Practical tips to impress in interviews
+--------------------------------------
+- Start with problem and impact; quantify if possible.
+- Explain trade-offs (precision vs recall) and justify threshold choices.
+- Demonstrate real-world thinking: deployment, edge constraints, privacy, monitoring.
+- When asked about unfamiliar topics (like RL), be honest, show fundamentals, and connect them to the role.
+- Ask thoughtful questions about their data, hardware, and constraints.
+
+Contact / notes
+---------------
+This file summarizes the Thermal Anomaly Detector project and provides interview guidance and deployment notes. For code-level reference, see README.md and the source files in the repository.
+
+End of file
